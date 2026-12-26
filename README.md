@@ -1,14 +1,14 @@
 # Blood Launcher
 
-An experimental Linux frontend for launching Minecraft instances managed by [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher).
+A standalone Minecraft Java Edition launcher for Linux, designed from scratch using Blood’s native UI.
 
 **Status** · Research and design. There is no runnable launcher yet.
 
-The first prototype will list existing instances in Blood’s native UI and let you launch one through Prism. Prism will handle Microsoft sign-in, downloads, Java selection and game startup. The launcher may still open Prism dialogs when it needs input.
+The proposed first milestone is launching one vanilla Minecraft version on a machine without Prism installed. Blood Launcher will manage its own instances, authentication, downloads, Java selection and game processes. Prism is a reference for behavior only.
 
 ## Research
 
-- [Prism service map](PRISM-SERVICES.md) traces a launch from instance selection to the Java process and identifies where a frontend can connect.
+- [How Prism works](PRISM-SERVICES.md) maps its subsystems and explains how to build an independent launch pipeline.
 - [Blood and Rune investigation](BLOOD-RUNE.md) covers the two UI frameworks, Linux dependencies and a headless rendering test.
 
 ## Working with agents

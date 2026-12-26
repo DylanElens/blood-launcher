@@ -1,6 +1,6 @@
 # Blood, Rune and a Linux Minecraft launcher
 
-**Recommendation** — Prototype an instance picker in Blood’s `ui` and delegate launching to Prism. I found no official Blood binding for Rune in the two upstream revisions below. If Rune itself is required, use Rust for the UI. Sharing logic with Blood would require a separate process protocol or a custom FFI bridge.
+**Recommendation** — Build the standalone launcher with Blood’s native UI. No official Rune binding was found in the revisions below. Rune would require a Rust frontend or a custom bridge.
 
 ## What actually runs
 
@@ -26,7 +26,7 @@ git -C rune checkout --detach fe9b5cfd5409a32d66958d3ecad4645197ae2c75
 
 ## Launcher scope
 
-For a configured Prism install, use `prismlauncher --launch "INSTANCE_ID"` with an existing ID. Pass the ID as a separate process argument. The [Prism CLI](https://github.com/PrismLauncher/PrismLauncher/blob/40dc36e340238f6966c5f343d2ecd05712079fbc/launcher/Application.cpp#L317-L327) also accepts `--profile`, `--server` or `--world`. Leave Microsoft login, token storage, downloads, Java selection and game startup to Prism.
+Blood Launcher owns the entire launch flow. Use established TLS and platform credential libraries through bindings where needed. Keep authentication separate from UI state and redact secrets from logs.
 
 Blood warns of pre-alpha breaking changes, ownership-checker gaps and unaudited TLS and cryptography. Its Linux UI lacks screen-reader support, Wayland input methods and horizontal scrolling. The `ui.desktop` helpers for file dialogs and credential storage return `Unsupported` on Linux. These limit a standalone launcher, particularly one handling account credentials.
 

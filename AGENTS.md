@@ -1,6 +1,6 @@
 # Working on Blood Launcher
 
-Read [the service map](PRISM-SERVICES.md) before changing Prism integration and [the Linux UI notes](BLOOD-RUNE.md) before working on rendering.
+Read [the subsystem map](PRISM-SERVICES.md) for architectural context and [the Linux UI notes](BLOOD-RUNE.md) before working on rendering.
 
 ## Blood references
 
@@ -11,6 +11,6 @@ Check `blood --version` and `blood guide list` first. Use `blood guide ui`, `blo
 ## Project boundaries
 
 - Use Blood’s native UI for the proposed prototype. Rune is a separate Rust framework.
-- Pass instance IDs as individual arguments to Prism. Keep credentials, account files and instance writes under Prism’s control.
+- Build a standalone launcher from scratch. Never invoke Prism, link its code, rely on its metadata service or use its account files. Test on a clean data directory without Prism installed. Use supported provider APIs, established TLS libraries and OS secret storage.
 - The optional local PrismLauncher checkout is a separate upstream repository. Keep it out of commits.
 - Once an application package exists, iterate with `blood test`, then run `blood check`, `blood lint` and `blood build`. Test UI rendering separately from compilation. Report which checks actually ran.
