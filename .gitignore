@@ -1,0 +1,6 @@
+/PrismLauncher/
+/.blood/
+/build/
+.env
+.env.*
+accounts.json
