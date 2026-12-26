@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blood Launcher · Launch simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:820px;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,#202634)}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--card,white);border:1px solid var(--border,#ccd2dc);border-radius:8px;padding:7px 10px}
+button:hover,select:hover{border-color:var(--info,#2870bc)}
+small,.tag{font:600 10px/1.4 var(--font-mono,monospace);letter-spacing:1px;text-transform:uppercase;color:var(--muted-foreground,#666)}
+header,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+header{margin-bottom:16px}header b{font-size:15px}
+main{display:grid;grid-template-columns:42% 1fr;gap:18px;align-items:start}
+nav button{display:flex;align-items:center;text-align:left;width:100%;padding:9px 10px;gap:9px;font-weight:550;line-height:1.2}
+i{display:grid;place-items:center;flex:none;font:12px var(--font-mono,monospace);height:22px;width:22px;border-radius:50%;background:var(--secondary,#edf1f7)}
+nav .active{border-color:var(--info,#2465c3);background:color-mix(in srgb,var(--info,#2465c3) 10%,transparent)}
+.active i,.go{background:var(--foreground,#202634);color:var(--background,white)}
+.done i{color:var(--success,#087650)}
+.edge{font-size:11px;color:var(--muted-foreground,#656a74);margin-left:21px;padding:2px 0 2px 15px;position:relative}
+.edge:before{content:'↓';position:absolute;left:-5px;font-size:15px;top:-2px}
+section{padding:16px;border-radius:var(--radius,12px);background:var(--secondary,#f2f5f9);overflow-wrap:anywhere}
+h2{font-size:21px;line-height:1.15;margin:9px 0}p{margin:6px 0 14px}
+hr{border:none;border-top:1px solid var(--border,#ccd2dc);margin:14px 0}
+.go{flex:1;font-weight:600}.bad,.fault{color:var(--destructive,#b32537)}.fault{border-color:currentColor}
+aside{margin-top:14px;padding:12px 0;border-top:1px solid var(--border,#ccd2dc)}
+aside p,footer{font-size:12px;color:var(--muted-foreground,#656a74)}
+footer{margin-top:14px}#detail{position:sticky;top:8px}
+@media(max-width:540px){main{gap:9px;grid-template-columns:39% 1fr}nav button{padding:9px 5px;font-size:12px;gap:4px}i{width:17px;height:17px;font-size:10px}.edge{margin-left:13px;font-size:10px;padding-left:9px}section{padding:10px;font-size:13px}h2{font-size:17px}button,select{font-size:12px;padding:6px}header{gap:5px}}
+</style>
+<header><b>Blood Launcher · Simulation</b><div class="row"><select id="mode" aria-label="Instance type"><option>Vanilla</option><option>Modpack</option></select><select id="cache" aria-label="File availability"><option>First launch</option><option>Cached files</option></select><button id="reset">Reset</button></div></header>
+<main><nav aria-label="Launch states"></nav><div id="detail"><section aria-live="polite"></section><aside><small>Who runs what?</small><p><b>Blood Launcher</b> prepares the game and watches the Java process.</p><p><b>External services</b> supply account access, version details and files.</p><p><b>Java</b> runs Minecraft and any mod loader. Closing the game returns control to the library.</p></aside></div></main>
+<footer>Choose any state to inspect it. All actions are simulated. No accounts or files are accessed.</footer>
+<script>
+const $=s=>document.querySelector(s), mode=$('#mode'), cache=$('#cache')
+let index=0, failed=false, cancelledAt=Infinity
+function states(){
+const pack=mode.selectedIndex, local=cache.selectedIndex
+return [
+['Library','Press Play','Instance manager','Choose a saved installation. Each instance has its own game directory, settings, worlds and mods.','Instance ID, game folder and version choice.','Play'],
+['Check account','Access granted','Account manager','Refresh the selected session or request Microsoft sign-in. Check Xbox and Minecraft services for ownership and profile data.','An authorized session for this run.','Authorize','Sign-in expired. Sign in again to continue.'],
+...(pack?[['Read pack','Manifest read','Pack importer','Read the selected pack manifest. It specifies a Minecraft version, a loader such as NeoForge, mod files and configuration overrides.','Pack requirements and allowed file sources.','Read manifest','The manifest is invalid. Select a valid pack release.']]:[]),
+['Resolve version','Plan ready','Version resolver','Read Mojang’s version metadata and apply operating system rules.'+(pack?' Merge the loader requirements and mod list.':''),'A plan listing files, Java version, main class and argument templates.','Build plan','Version metadata is unavailable. Check the version and connection.'],
+['Check Java','Runtime ready','Runtime manager','Find a compatible Java installation. If it is missing, offer to install the required runtime.','A verified Java executable.','Select Java','No compatible runtime. Install the required Java version.'],
+['Check files',local?'All verified':'Files missing','File cache','Compare required files with local copies. Verify available hashes. Shared files can serve multiple instances.',local?'All required files are valid. Skip the download state.':'A list of missing or damaged files.','Verify files','Cache is unreadable. Check directory permissions.'],
+...(!local?[['Download','Files verified','Download manager','Fetch the client JAR, libraries and game assets'+(pack?', plus loader and permitted mod files':'')+'. Verify downloads before storing them.','Verified files ready for installation.','Finish download','A file failed verification. Discard the partial copy and fetch it again.']]:[]),
+['Prepare game','Ready to start','Launch planner','Prepare native libraries and directories.'+(pack?' Run required loader installation steps and apply pack overrides safely.':'')+' Fill in the classpath, game arguments and session values.','Java executable, working directory and argument list.','Prepare','Preparation failed. Check free disk space and file permissions.'],
+['Start Java','Process started','Process manager','Start Java directly with the resolved main class and arguments. Connect its output streams to the log viewer.','A process handle. The game may still be loading.','Start process','Java could not start. Check the executable and permissions.'],
+['Running','Game closed','Minecraft JVM','Java is running Minecraft.'+(pack?' The loader initializes the mods inside the JVM.':'')+' Blood Launcher monitors output and waits for exit.','Game logs and, when the process ends, an exit code.','Close game','The JVM exited unexpectedly. Review the redacted crash log before relaunching.'],
+['Clean up','Return to library','Session manager','Release process handles and locks, record the result and clear temporary session data. Keep worlds and cached files.','The instance is available for another launch.','Back to library']
+]}
+function draw(){
+const a=states(), s=a[index], crash=failed&&s[0]==='Running'
+$('nav').innerHTML=a.map((r,j)=>'<button data-i="'+j+'" class="'+(j===index?(failed?'fault':'active'):j<index&&j<cancelledAt?'done':'')+'" aria-current="'+(j===index?'step':'false')+'"><i>'+(j===index&&failed?'!':j<index&&j<cancelledAt?'✓':j+1)+'</i>'+r[0]+'</button>'+(j<a.length-1?'<div class="edge">'+r[1]+'</div>':'')).join('')
+$('section').innerHTML='<small>State '+(index+1)+' / '+a.length+' · '+s[2]+'</small><h2 class="'+(failed?'bad':'')+'">'+(failed?(crash?'Game crashed':'Blocked at '+s[0]):s[0])+'</h2><p>'+(failed?s[6]:s[3])+'</p><small>'+(failed?'Recovery':'Output')+'</small><p>'+(failed?(crash?'Clean up the stopped process before returning to the library.':'Fix the issue, then retry this step or cancel the launch.'):s[4])+'</p><hr><small>Next state</small><p>→ '+(failed&&!crash?s[0]:a[(index+1)%a.length][0])+'</p><div class="row"><button class="go" id="next">'+(failed?(crash?'Clean up':'Retry'):s[5])+' →</button>'+(s[6]&&!failed?'<button class="bad" id="fail">'+(s[0]==='Running'?'Simulate crash':'Simulate failure')+'</button>':'')+(index>0&&index<a.length-2?'<button id="cancel">Cancel</button>':'')+'</div>'
+$('#next').onclick=()=>jump(failed&&!crash?index:(index+1)%a.length)
+if($('#fail'))$('#fail').onclick=()=>{failed=true;draw()}
+if($('#cancel'))$('#cancel').onclick=()=>{cancelledAt=index;jump(a.length-1)}
+}
+function jump(n){if(n!==states().length-1)cancelledAt=Infinity;index=n;failed=false;draw()}
+$('nav').onclick=e=>{let b=e.target.closest('button');if(b)jump(+b.dataset.i)}
+mode.onchange=cache.onchange=$('#reset').onclick=()=>jump(0)
+draw()
+</script></html>

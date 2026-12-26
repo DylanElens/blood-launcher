@@ -8,6 +8,7 @@ The proposed first milestone is launching one vanilla Minecraft version on a mac
 
 ## Research
 
+- [Interactive launch simulator](launch-flow.html) — download and open in a browser to step through vanilla and modded launches, retries and cleanup.
 - [How Prism works](PRISM-SERVICES.md) maps its subsystems and explains how to build an independent launch pipeline.
 - [Blood and Rune investigation](BLOOD-RUNE.md) covers the two UI frameworks, Linux dependencies and a headless rendering test.
 
