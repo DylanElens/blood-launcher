@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Blood Launcher · Launch simulator</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:820px;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,#202634)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1120px;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,#202634)}
 button,select{font:inherit;color:inherit;cursor:pointer;background:var(--card,white);border:1px solid var(--border,#ccd2dc);border-radius:8px;padding:7px 10px}
 button:hover,select:hover{border-color:var(--info,#2870bc)}
 small,.tag{font:600 10px/1.4 var(--font-mono,monospace);letter-spacing:1px;text-transform:uppercase;color:var(--muted-foreground,#666)}
@@ -22,10 +22,136 @@ aside{margin-top:14px;padding:12px 0;border-top:1px solid var(--border,#ccd2dc)}
 aside p,footer{font-size:12px;color:var(--muted-foreground,#656a74)}
 footer{margin-top:14px}#detail{position:sticky;top:8px}
 @media(max-width:540px){main{gap:9px;grid-template-columns:39% 1fr}nav button{padding:9px 5px;font-size:12px;gap:4px}i{width:17px;height:17px;font-size:10px}.edge{margin-left:13px;font-size:10px;padding-left:9px}section{padding:10px;font-size:13px}h2{font-size:17px}button,select{font-size:12px;padding:6px}header{gap:5px}}
+
+.switch{margin-bottom:10px}
+.switch [aria-pressed=true]{background:var(--foreground,#202634);color:var(--background,white)}
+.hint{font-size:12px;color:var(--muted-foreground,#666);margin-bottom:6px}
+#paper{overflow:auto;max-height:1510px;user-select:none}
+#plate{display:block}
+#walk{max-width:820px;margin:auto}
+button:disabled{opacity:.4;cursor:default}
+@media print{.switch,.hint,#walk{display:none}article[hidden]{display:block}#plate{width:100%!important}#paper{max-height:none;overflow:visible}}
 </style>
-<header><b>Blood Launcher · Simulation</b><div class="row"><select id="mode" aria-label="Instance type"><option>Vanilla</option><option>Modpack</option></select><select id="cache" aria-label="File availability"><option>First launch</option><option>Cached files</option></select><button id="reset">Reset</button></div></header>
+<div class="row switch"><div role="group" aria-label="View"><button id="map" aria-pressed="true">System diagram</button> <button id="sim" aria-pressed="false">Simulator</button></div>
+<div id="scale"><button id="less" aria-label="Zoom out">−</button> <button id="fit">Fit</button> <button id="more" aria-label="Zoom in">+</button></div></div>
+<article>
+<div class="hint">Select a blue state to inspect it in the simulator. Zoom in and drag to pan.</div>
+<div id="paper">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1930" aria-label="State machine and subsystem interactions for one Minecraft launch" role="group" id="plate">
+<style>
+#plate{font:18px Georgia,'Times New Roman',serif;color:var(--foreground,#202634);--sea:var(--success,#087563);--err:var(--destructive,#b13838);--ink:var(--foreground,#202634);--blue:var(--info,#2766af);--page:var(--background,#fff)}
+#plate text{fill:currentColor}
+#plate .label{font-style:italic;font-size:17px}
+#plate .minor{font-size:16px}
+#plate .cap{font:600 14px system-ui;letter-spacing:1.6px}
+#plate .heading{font-size:28px}
+#plate .box{fill:var(--page);stroke:currentColor;stroke-width:1.5}
+#plate .state{cursor:pointer;color:var(--blue)}
+#plate .state:hover rect,#plate .state:focus rect{stroke-width:3;fill:color-mix(in srgb,var(--blue) 12%,var(--page))}
+#plate .state text{font-size:21px;font-weight:bold}
+#plate .wire{stroke:currentColor;stroke-width:1.65;fill:none;stroke-linejoin:round}
+#plate .call{stroke-dasharray:6 4}
+#plate .service{color:var(--sea)}
+#plate .error{color:var(--err)}
+</style>
+</svg></div></article>
+<script>
+{
+const svg=document.getElementById('plate')
+let v='<defs>'
+for(const c of ['ink','sea','err','blue'])v+='<marker id="tip'+c+'" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto-start-reverse"><path fill="var(--'+c+')" d="M0 0L10 4 0 8 2 4Z"/></marker>'
+v+='</defs>'
+function text(x,y,t,k='',a='middle',rotate=0){
+v+='<text x="'+x+'" y="'+y+'" class="'+k+'" text-anchor="'+a+'" transform="rotate('+rotate+' '+x+' '+y+')">'+t+'</text>'}
+function line(d,c='ink',call=false,both=false){
+v+='<path d="'+d+'" class="wire '+(call?'call':'')+'" style="color:var(--'+c+')" marker-end="url(#tip'+c+')" '+(both?'marker-start="url(#tip'+c+')"':'')+'/>'
+}
+function rule(y){v+='<path d="M16 '+y+'H984" class="wire" opacity=".32"/>'}
+function rect(x,y,w,h,r=0){v+='<rect class="box" x="'+(x-w/2)+'" y="'+(y-h/2)+'" width="'+w+'" height="'+h+'" rx="'+r+'"/>'}
+function module(x,y,name,detail,w=202){
+v+='<g class="service">';rect(x,y,w,62);text(x,y-4,name);text(x,y+17,detail,'minor');v+='</g>'}
+function state(y,name){v+='<g class="state" tabindex="0" role="button" aria-label="Inspect '+name+'" data-name="'+name+'">';rect(305,y,190,54,18);text(305,y+7,name);v+='</g>'}
+function row(y,name,owner,action,peer,data){
+state(y,name)
+line('M400 '+y+'H486','sea',true,true)
+module(588,y,owner,action)
+line('M690 '+y+'H773','sea',true,true)
+module(878,y,peer,data,208)}
+function step(y,end,label){line('M305 '+(y+27)+'V'+(end-27));text(314,(y+end)/2+5,label,'label','start')}
+text(16,35,'I.  Launch lifecycle','heading','start')
+text(984,33,'BLOOD LAUNCHER   /   PROPOSED DESIGN','cap','end')
+rule(51)
+line('M22 79H70');text(82,85,'event [guard] / action','label','start')
+line('M318 79H366','sea',true,true);text(378,85,'request / result','label','start')
+line('M581 79H629','err');text(641,85,'failure or cancellation','label','start')
+text(20,114,'Read down for time and across for calls. A guard in brackets must be true for its arrow to fire.','minor','start')
+rule(131)
+text(284,162,'LAUNCH COORDINATOR','cap')
+text(588,162,'SUBSYSTEM','cap service')
+text(878,162,'DEPENDENCY','cap service')
+v+='<circle cx="305" cy="188" r="7" fill="currentColor"/>'
+line('M305 195V211')
+v+='<rect x="144" y="302" width="306" height="916" rx="22" stroke="currentColor" stroke-width="1.5" fill="none"/>'
+text(159,326,'PREPARING','cap','start')
+row(239,'Library','Desktop shell','select instance','Instance manager','read saved settings')
+line('M305 266V348')
+text(317,286,'play / lock instance','label','start')
+row(375,'Check account','Identity','refresh or sign in','Microsoft · Xbox','Minecraft profile')
+step(375,493,'authorized [pack]')
+line('M210 375H169V611H210')
+text(192,493,'authorized [vanilla]','label','middle',-90)
+row(493,'Read pack','Pack importer','read manifest','Pack providers','files and overrides')
+step(493,611,'manifestReady')
+row(611,'Resolve version','Version resolver','apply platform rules','Mojang · loader','version metadata')
+step(611,729,'planReady')
+row(729,'Check Java','Runtime manager','verify Java version','Local JDK / JRE','or runtime provider')
+step(729,847,'runtimeReady')
+row(847,'Check files','Cache verifier','compare hashes','Artifact store','JARs and assets')
+step(847,965,'checked [missing]')
+line('M210 847H169V1083H210')
+text(192,965,'checked [all valid]','label','middle',-90)
+row(965,'Download','Download manager','fetch and verify','HTTP · file cache','publish valid files')
+step(965,1083,'verified')
+row(1083,'Prepare game','Game installer','natives and loaders','Launch planner','classpath and args')
+step(1083,1177,'prepared')
+row(1177,'Start Java','Process supervisor','spawn JVM','Operating system','PID and streams')
+step(1177,1295,'spawned / watch PID')
+row(1295,'Running','Process supervisor','wait for exit','Minecraft JVM','stdout and stderr')
+step(1295,1429,'exit [code = 0]')
+line('M210 1295H153V1429H210','err')
+text(165,1354,'exit [error]','error label','start')
+text(165,1376,'/ log','error label','start')
+row(1429,'Clean up','Session manager','release lock and PID','Diagnostics','redacted logs')
+line('M305 1456V1496H16V239H210')
+text(34,1485,'released / refresh library','label','start')
+line('M144 566H84V675','err')
+text(75,621,'stepFailed','error label','middle',-90)
+v+='<g class="error">';rect(84,700,104,48,15);text(84,706,'Blocked');v+='</g>'
+line('M136 700H149','err')
+v+='<circle cx="163" cy="700" r="14" class="box"/>'
+text(163,706,'H')
+text(118,747,'retry','error label')
+line('M84 724V1444H210','err')
+text(72,1040,'cancel / discard partial work','error label','middle',-90)
+line('M144 1151H84','err');v+='<circle cx="84" cy="1151" r="3" fill="var(--err)"/>'
+text(112,1142,'cancel','error minor')
+text(496,1490,'H = retry the last active state inside Preparing.','label','start')
+rule(1520)
+text(20,1556,'II.  Shared subsystems','heading','start')
+text(20,1585,'These interactions operate across states. Each row is a request and its response.','minor','start')
+function shared(y,a,b,c,d,e,f){
+module(158,y,a,b,268);line('M293 '+y+'H364','sea',true,true)
+module(500,y,c,d,268);line('M635 '+y+'H706','sea',true,true);module(842,y,e,f,268)}
+shared(1640,'Desktop shell','edit selected instance','Instance manager','apply overrides','Storage and preferences','instance files and settings')
+shared(1722,'Instance manager','list installed content','Local content manager','mods, resources and saves','Worlds and multiplayer','saves and server targets')
+shared(1804,'Launch coordinator','start, cancel, report progress','Background jobs','schedule asynchronous work','Network and cache','metadata and transfers')
+shared(1886,'Desktop shell','updates and news','Launcher maintenance','check release metadata','Network and cache','release feeds and icons')
+svg.insertAdjacentHTML('beforeend',v)
+}
+</script>
+<div id="walk" hidden><header><b>Blood Launcher · Simulation</b><div class="row"><select id="mode" aria-label="Instance type"><option>Vanilla</option><option>Modpack</option></select><select id="cache" aria-label="File availability"><option>First launch</option><option>Cached files</option></select><button id="reset">Reset</button></div></header>
 <main><nav aria-label="Launch states"></nav><div id="detail"><section aria-live="polite"></section><aside><small>Who runs what?</small><p><b>Blood Launcher</b> prepares the game and watches the Java process.</p><p><b>External services</b> supply account access, version details and files.</p><p><b>Java</b> runs Minecraft and any mod loader. Closing the game returns control to the library.</p></aside></div></main>
-<footer>Choose any state to inspect it. All actions are simulated. No accounts or files are accessed.</footer>
+<footer>Choose any state to inspect it. All actions are simulated. No accounts or files are accessed.</footer></div>
 <script>
 const $=s=>document.querySelector(s), mode=$('#mode'), cache=$('#cache')
 let index=0, failed=false, cancelledAt=Infinity
@@ -56,4 +182,52 @@ function jump(n){if(n!==states().length-1)cancelledAt=Infinity;index=n;failed=fa
 $('nav').onclick=e=>{let b=e.target.closest('button');if(b)jump(+b.dataset.i)}
 mode.onchange=cache.onchange=$('#reset').onclick=()=>jump(0)
 draw()
+</script><script>
+{
+const paper=$('#paper'),plate=$('#plate')
+let zoom=1,drag
+function resize(n){
+ zoom=Math.min(4,Math.max(1,n))
+ plate.style.width=zoom*100+'%'
+ $('#less').disabled=zoom===1
+ $('#more').disabled=zoom===4
+ $('#fit').textContent=zoom===1?'Fit':Math.round(zoom*100)+'% · Fit'
+}
+resize(1)
+$('#more').onclick=()=>resize(zoom+.5)
+$('#less').onclick=()=>resize(zoom-.5)
+$('#fit').onclick=()=>resize(1)
+paper.onpointerdown=e=>{
+ if(zoom===1||e.pointerType==='touch'||e.button)return
+ drag=[e.clientX,e.clientY,paper.scrollLeft,paper.scrollTop]
+}
+paper.onpointermove=e=>{
+ if(!drag||!e.buttons)return
+ const dx=drag[0]-e.clientX,dy=drag[1]-e.clientY
+ if(Math.abs(dx)+Math.abs(dy)>4){paper.setPointerCapture(e.pointerId);paper.scrollTo(drag[2]+dx,drag[3]+dy)}
+}
+paper.onpointerup=paper.onpointercancel=()=>drag=null
+function view(map){
+ $('article').hidden=!map
+ $('#walk').hidden=map
+ $('#scale').hidden=!map
+ $('#map').setAttribute('aria-pressed',map)
+ $('#sim').setAttribute('aria-pressed',!map)
+}
+$('#map').onclick=()=>view(true)
+$('#sim').onclick=()=>view(false)
+function inspect(e){
+ const name=e.target.closest('[data-name]')?.dataset.name
+ if(!name)return
+ if(name==='Read pack')mode.selectedIndex=1
+ if(name==='Download')cache.selectedIndex=0
+ cancelledAt=Infinity
+ jump(states().findIndex(s=>s[0]===name))
+ view(false)
+ $('#sim').focus();$('#sim').scrollIntoView({block:'nearest'})
+}
+plate.onclick=inspect
+plate.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();inspect(e)}}
+}
 </script></html>
+
